@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K8s Demo — Kubernetes in Action</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'fade-in': 'fadeIn .8s ease-out both',
+                        'fade-in-up': 'fadeInUp .8s ease-out both',
+                        'pulse-ring': 'pulseRing 1.5s cubic-bezier(0.215,0.61,0.355,1) infinite',
+                        'confetti': 'confetti 1s ease-out forwards',
+                    },
+                    keyframes: {
+                        float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-18px)' } },
+                        fadeIn: { from: { opacity: 0 }, to: { opacity: 1 } },
+                        fadeInUp: { from: { opacity: 0, transform: 'translateY(30px)' }, to: { opacity: 1, transform: 'translateY(0)' } },
+                        pulseRing: { '0%': { transform: 'scale(.33)', opacity: 1 }, '80%,100%': { opacity: 0, transform: 'scale(1.2)' } },
+                        confetti: { '0%': { transform: 'translateY(0) rotate(0deg)', opacity: 1 }, '100%': { transform: 'translateY(-600px) rotate(720deg)', opacity: 0 } },
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .gradient-text {
+            background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .glass {
+            background: rgba(255,255,255,.06);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255,255,255,.1);
+        }
+        .card-hover { transition: transform .3s, box-shadow .3s; }
+        .card-hover:hover { transform: translateY(-6px); box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+        .confetti-piece {
+            position: fixed;
+            width: 10px; height: 10px;
+            border-radius: 2px;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        @keyframes confettiFall {
+            0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+        }
+        .pod { transition: all .5s cubic-bezier(.34,1.56,.64,1); }
+        .pod.scale-in { animation: scaleIn .5s cubic-bezier(.34,1.56,.64,1) both; }
+        @keyframes scaleIn { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes scaleOut { from { transform: scale(1); opacity: 1; } to { transform: scale(0); opacity: 0; } }
+        .pod.scale-out { animation: scaleOut .4s ease-in both; }
+    </style>
+</head>
+<body class="bg-[#0b1120] text-white min-h-screen overflow-x-hidden">
+
+    <!-- Background blobs -->
+    <div class="fixed inset-0 -z-10 overflow-hidden">
+        <div class="absolute -top-40 -left-40 w-[600px] h-[600px] bg-blue-500/20 rounded-full blur-[128px]"></div>
+        <div class="absolute top-1/2 -right-40 w-[500px] h-[500px] bg-purple-500/20 rounded-full blur-[128px]"></div>
+        <div class="absolute -bottom-40 left-1/3 w-[400px] h-[400px] bg-pink-500/15 rounded-full blur-[128px]"></div>
+    </div>
+
+    <!-- Navbar -->
+    <nav class="glass fixed top-0 inset-x-0 z-50">
+        <div class="max-w-6xl mx-auto flex items-center justify-between px-6 py-4">
+            <div class="flex items-center gap-2 font-bold text-lg">
+                <span class="text-2xl">☸️</span> k8s.demo
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="statusBadge" class="flex items-center gap-1.5 text-xs font-medium bg-emerald-500/20 text-emerald-400 px-3 py-1 rounded-full border border-emerald-500/30">
+                    <span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>
+                    Running on Kubernetes
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <header class="relative max-w-6xl mx-auto px-6 pt-36 pb-20 text-center">
+        <div class="animate-fade-in">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass text-sm text-blue-300 mb-8">
+                🚀 Live Demo&nbsp;&nbsp;·&nbsp;&nbsp;Spring Boot + Docker + K8s
+            </div>
+        </div>
+        <h1 class="text-5xl sm:text-7xl font-extrabold tracking-tight leading-tight animate-fade-in-up" style="animation-delay:.1s">
+            <span class="gradient-text">Kubernetes</span><br>in Action
+        </h1>
+        <p class="mt-6 text-lg sm:text-xl text-slate-400 max-w-2xl mx-auto animate-fade-in-up leading-relaxed" style="animation-delay:.25s">
+            A sleek demo application deployed on <strong class="text-white">Minikube</strong>. <br class="hidden sm:block">
+            Experience container orchestration first-hand — scale pods, trigger deployments, and watch Kubernetes do its magic.
+        </p>
+        <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center animate-fade-in-up" style="animation-delay:.4s">
+            <button onclick="triggerDeploy()" id="deployBtn" class="group relative inline-flex items-center justify-center gap-2 px-8 py-4 font-semibold text-white bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 transition-all hover:scale-105 active:scale-95">
+                <span id="deployIcon">🚀</span>
+                <span id="deployText">Trigger Deploy</span>
+            </button>
+            <button onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})" class="inline-flex items-center justify-center gap-2 px-8 py-4 font-semibold glass rounded-2xl hover:bg-white/10 transition-all hover:scale-105 active:scale-95">
+                Explore Features ↓
+            </button>
+        </div>
+    </header>
+
+    <!-- Live Pods Section -->
+    <section class="max-w-4xl mx-auto px-6 py-16">
+        <div class="glass rounded-3xl p-8">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+                <div>
+                    <h2 class="text-2xl font-bold">⚡ Live Pod Scaler</h2>
+                    <p class="text-slate-400 mt-1">Scale your deployment in real-time</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="scalePods(-1)" class="w-10 h-10 rounded-xl bg-red-500/20 text-red-400 font-bold text-xl hover:bg-red-500/30 transition-colors flex items-center justify-center">−</button>
+                    <span id="podCount" class="text-3xl font-bold w-12 text-center tabular-nums">3</span>
+                    <button onclick="scalePods(1)" class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 font-bold text-xl hover:bg-emerald-500/30 transition-colors flex items-center justify-center">+</button>
+                </div>
+            </div>
+            <div id="podGrid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-3">
+            </div>
+            <div class="mt-6 flex flex-wrap gap-4 text-sm text-slate-400">
+                <span>CPU: <strong class="text-blue-400" id="cpuVal">12%</strong></span>
+                <span>Memory: <strong class="text-purple-400" id="memVal">256 Mi</strong></span>
+                <span>Uptime: <strong class="text-emerald-400" id="uptimeVal">0s</strong></span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="max-w-6xl mx-auto px-6 py-16">
+        <h2 class="text-3xl sm:text-4xl font-bold text-center mb-4">What's Under the Hood</h2>
+        <p class="text-slate-400 text-center mb-14 max-w-xl mx-auto">A simple yet powerful stack demonstrating modern cloud-native practices.</p>
+        <div class="grid md:grid-cols-3 gap-6">
+            <div class="glass rounded-2xl p-7 card-hover">
+                <div class="text-4xl mb-4">☕</div>
+                <h3 class="text-xl font-semibold mb-2">Spring Boot 4</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">Production-grade Java backend with Actuator health checks, ready for enterprise workloads.</p>
+            </div>
+            <div class="glass rounded-2xl p-7 card-hover">
+                <div class="text-4xl mb-4">🐳</div>
+                <h3 class="text-xl font-semibold mb-2">Docker</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">Multi-stage optimized container build — minimal image size, maximum security.</p>
+            </div>
+            <div class="glass rounded-2xl p-7 card-hover">
+                <div class="text-4xl mb-4">☸️</div>
+                <h3 class="text-xl font-semibold mb-2">Kubernetes</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">Deployment + Service manifests with NodePort access. Scale, roll back, and self-heal.</p>
+            </div>
+            <div class="glass rounded-2xl p-7 card-hover">
+                <div class="text-4xl mb-4">📊</div>
+                <h3 class="text-xl font-semibold mb-2">Health Monitoring</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">Built-in Spring Actuator endpoints for liveness, readiness, and startup probes.</p>
+            </div>
+            <div class="glass rounded-2xl p-7 card-hover">
+                <div class="text-4xl mb-4">⚡</div>
+                <h3 class="text-xl font-semibold mb-2">Minikube Ready</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">One-command local cluster setup. No cloud account needed — runs on your laptop.</p>
+            </div>
+            <div class="glass rounded-2xl p-7 card-hover">
+                <div class="text-4xl mb-4">🎨</div>
+                <h3 class="text-xl font-semibold mb-2">Modern UI</h3>
+                <p class="text-slate-400 text-sm leading-relaxed">Tailwind CSS-powered responsive interface — looks great on any screen size.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Terminal-like log area -->
+    <section class="max-w-4xl mx-auto px-6 py-16">
+        <div class="glass rounded-3xl overflow-hidden">
+            <div class="flex items-center gap-2 px-5 py-3 border-b border-white/10">
+                <span class="w-3 h-3 rounded-full bg-red-500"></span>
+                <span class="w-3 h-3 rounded-full bg-yellow-500"></span>
+                <span class="w-3 h-3 rounded-full bg-green-500"></span>
+                <span class="ml-3 text-sm text-slate-400 font-mono">kubectl logs — k8s-demo</span>
+            </div>
+            <div id="terminal" class="p-5 font-mono text-sm text-green-400 h-64 overflow-y-auto scroll-smooth space-y-1">
+                <p><span class="text-slate-500">[INFO]</span> Initializing demo terminal...</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/10 mt-10">
+        <div class="max-w-6xl mx-auto px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+            <span>&copy; 2026 k8s.demo — Built for learning Kubernetes</span>
+            <span>Made with ❤️ and ☸️</span>
+        </div>
+    </footer>
+
+    <script>
+        // State
+        let podCount = 3;
+        let deployCount = 0;
+        let startTime = Date.now();
+
+        // Pods
+        function renderPods() {
+            const grid = document.getElementById('podGrid');
+            const current = grid.children.length;
+            if (podCount > current) {
+                for (let i = current; i < podCount; i++) {
+                    const pod = document.createElement('div');
+                    pod.className = 'pod scale-in glass rounded-xl p-4 text-center cursor-default';
+                    pod.innerHTML = '<div class="text-2xl mb-1">📦</div><div class="text-xs text-slate-400">pod-' + String(i+1).padStart(2,'0') + '</div>';
+                    grid.appendChild(pod);
+                }
+            } else if (podCount < current) {
+                for (let i = current - 1; i >= podCount; i--) {
+                    const el = grid.children[i];
+                    el.classList.remove('scale-in');
+                    el.classList.add('scale-out');
+                    el.addEventListener('animationend', function() { el.remove(); }, { once: true });
+                }
+            }
+            document.getElementById('podCount').textContent = podCount;
+            document.getElementById('cpuVal').textContent = Math.min(99, 4 * podCount + Math.floor(Math.random()*5)) + '%';
+            document.getElementById('memVal').textContent = (podCount * 85 + Math.floor(Math.random()*30)) + ' Mi';
+        }
+
+        function scalePods(delta) {
+            var next = podCount + delta;
+            if (next < 1 || next > 18) return;
+            podCount = next;
+            renderPods();
+            logMsg(delta > 0 ? 'Scaling up → ' + podCount + ' pods' : 'Scaling down → ' + podCount + ' pods');
+        }
+
+        // Deploy animation
+        function triggerDeploy() {
+            var btn = document.getElementById('deployBtn');
+            var icon = document.getElementById('deployIcon');
+            var text = document.getElementById('deployText');
+            btn.disabled = true;
+            btn.classList.add('pointer-events-none');
+
+            icon.textContent = '⏳';
+            text.textContent = 'Building image...';
+            logMsg('🐳 Building Docker image...');
+
+            setTimeout(function() {
+                icon.textContent = '📦';
+                text.textContent = 'Pushing to cluster...';
+                logMsg('📦 Pushing image to Minikube registry...');
+            }, 1200);
+
+            setTimeout(function() {
+                icon.textContent = '☸️';
+                text.textContent = 'Rolling out...';
+                logMsg('☸️ Applying deployment manifest...');
+            }, 2400);
+
+            setTimeout(function() {
+                deployCount++;
+                icon.textContent = '✅';
+                text.textContent = 'Deployed! (×' + deployCount + ')';
+                logMsg('✅ Deployment #' + deployCount + ' successful — all pods healthy');
+                spawnConfetti();
+                setTimeout(function() {
+                    icon.textContent = '🚀';
+                    text.textContent = 'Trigger Deploy';
+                    btn.disabled = false;
+                    btn.classList.remove('pointer-events-none');
+                }, 2500);
+            }, 3600);
+        }
+
+        // Terminal log
+        function logMsg(msg) {
+            var t = document.getElementById('terminal');
+            var ts = new Date().toLocaleTimeString();
+            var p = document.createElement('p');
+            p.innerHTML = '<span class="text-slate-500">[' + ts + ']</span> ' + msg;
+            t.appendChild(p);
+            t.scrollTop = t.scrollHeight;
+        }
+
+        // Confetti
+        function spawnConfetti() {
+            var colors = ['#60a5fa','#a78bfa','#f472b6','#34d399','#fbbf24','#f87171'];
+            for (var i = 0; i < 80; i++) {
+                var el = document.createElement('div');
+                el.className = 'confetti-piece';
+                el.style.left = Math.random() * 100 + 'vw';
+                el.style.top = '-10px';
+                el.style.background = colors[Math.floor(Math.random() * colors.length)];
+                el.style.width = (Math.random() * 8 + 6) + 'px';
+                el.style.height = (Math.random() * 8 + 6) + 'px';
+                el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                el.style.animation = 'confettiFall ' + (Math.random()*2+1.5) + 's ease-out ' + (Math.random()*0.5) + 's forwards';
+                document.body.appendChild(el);
+                el.addEventListener('animationend', function() { this.remove(); });
+            }
+        }
+
+        // Uptime counter
+        setInterval(function() {
+            var s = Math.floor((Date.now() - startTime) / 1000);
+            var m = Math.floor(s / 60);
+            document.getElementById('uptimeVal').textContent = m > 0 ? m + 'm ' + (s%60) + 's' : s + 's';
+        }, 1000);
+
+        // Ambient log messages
+        var ambientMsgs = [
+            '💓 Health check passed — /actuator/health → UP',
+            '📡 Service k8s-demo reachable on NodePort 30080',
+            '🔄 ReplicaSet stable — desired: matched',
+            '📈 Metrics collected — CPU nominal',
+            '🛡️ Liveness probe succeeded',
+            '✅ Readiness probe succeeded',
+            '🌐 Ingress controller synced',
+        ];
+        setInterval(function() {
+            logMsg(ambientMsgs[Math.floor(Math.random() * ambientMsgs.length)]);
+        }, 5000);
+
+        // Init
+        renderPods();
+        logMsg('☸️ Connected to Minikube cluster');
+        logMsg('🟢 Deployment "k8s-demo" running — 3/3 pods ready');
+    </script>
+</body>
+</html>
+
